@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secure PDS Supply Chain - Leakage Tracking using IoT</title>
+  <style>
+    :root {
+      --bg: #eef1f4;
+      --panel: #ffffff;
+      --text: #1e2730;
+      --muted: #68737d;
+      --line: #dde2e7;
+      --accent: #1f4e79;
+      --accent-soft: #e6eef6;
+      --ok: #2e7d32;
+      --ok-soft: #e8f3e9;
+      --bad: #c62828;
+      --bad-soft: #fbeaea;
+      --wait: #8a6d00;
+      --wait-soft: #fbf4dc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* header */
+    header {
+      background: var(--accent);
+      color: #fff;
+      padding: 22px 0 20px;
+    }
+
+    header .tag {
+      font-size: 12px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      opacity: 0.75;
+    }
+
+    header h1 {
+      font-size: 22px;
+      margin: 4px 0 6px;
+      font-weight: 600;
+    }
+
+    header p {
+      margin: 0;
+      font-size: 14px;
+      opacity: 0.85;
+    }
+
+    nav {
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+
+    nav .wrap {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    nav a {
+      padding: 12px 12px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+    }
+
+    nav a:hover {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    main { padding-top: 24px; padding-bottom: 24px; }
+
+    section { margin-bottom: 24px; }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px;
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      font-size: 16px;
+      margin: 0;
+      font-weight: 600;
+    }
+
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* overall status banner */
+    .banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      background: var(--wait-soft);
+      color: var(--wait);
+    }
+
+    .banner.ok  { background: var(--ok-soft);  color: var(--ok); }
+    .banner.bad { background: var(--bad-soft); color: var(--bad); }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    .banner.ok .dot { animation: pulse 2s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    /* reading boxes */
+    .readings {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .reading {
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--line);
+      border-radius: 6px;
+      padding: 12px 14px;
+    }
+
+    .reading.ok  { border-left-color: var(--ok); }
+    .reading.bad { border-left-color: var(--bad); }
+    .reading.main { border-left-color: var(--accent); }
+
+    .reading .label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .reading .value {
+      font-size: 26px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .reading .value small {
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .reading.ok .value  { color: var(--ok); }
+    .reading.bad .value { color: var(--bad); }
+
+    /* sheet + map */
+    iframe {
+      display: block;
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fafbfc;
+    }
+
+    .map-frame { height: 340px; }
+
+    /* data log */
+    .log-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      font: inherit;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .btn:hover { opacity: 0.9; }
+
+    .log-box {
+      max-height: 380px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+
+    .log-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    .log-table th {
+      position: sticky;
+      top: 0;
+      background: #f6f8fa;
+      text-align: left;
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .log-table th,
+    .log-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    .log-table tbody tr:last-child td { border-bottom: none; }
+    .log-table tbody tr.alert { background: var(--bad-soft); }
+
+    .log-table .yes { color: var(--bad); font-weight: 600; }
+    .log-table .no  { color: var(--ok); }
+
+    .log-empty {
+      padding: 28px 12px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .two-col section { margin-bottom: 0; }
+
+    .link {
+      font-size: 13px;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .link:hover { text-decoration: underline; }
+
+    /* about */
+    dl {
+      margin: 0;
+      font-size: 14px;
+    }
+
+    dl div {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    dl div:last-child { border-bottom: none; }
+
+    dt { color: var(--muted); }
+    dd { margin: 0; }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 10px;
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 16px 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 860px) {
+      .readings { grid-template-columns: repeat(2, 1fr); }
+      .two-col { grid-template-columns: 1fr; gap: 24px; }
+    }
+
+    @media (max-width: 480px) {
+      header h1 { font-size: 18px; }
+      .reading .value { font-size: 22px; }
+      .map-frame { height: 300px; }
+      .panel-head { flex-direction: column; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="wrap">
+      <div class="tag">Final year project &middot; B.E. ECE &middot; 2025</div>
+      <h1>Secure PDS Supply Chain with Real Time Leakage Tracking using IoT</h1>
+      <p>Live monitoring of the transport container</p>
+    </div>
+  </header>
+
+  <nav>
+    <div class="wrap">
+      <a href="#live">Live readings</a>
+      <a href="#log">Data log</a>
+      <a href="#map">Location</a>
+      <a href="#about">About</a>
+    </div>
+  </nav>
+
+  <main class="wrap">
+
+    <section id="live" class="panel">
+      <div class="panel-head">
+        <h2>Live readings</h2>
+        <span class="hint" id="updated">Updates every 5 seconds</span>
+      </div>
+
+      <div class="banner" id="banner">
+        <span class="dot"></span>
+        <span id="bannerText">Connecting to the device...</span>
+      </div>
+
+      <div class="readings">
+        <div class="reading main">
+          <div class="label">Weight</div>
+          <div class="value" id="weightValue">--</div>
+        </div>
+        <div class="reading" id="underBox">
+          <div class="label">Underload</div>
+          <div class="value" id="underLoad">--</div>
+        </div>
+        <div class="reading" id="overBox">
+          <div class="label">Overload</div>
+          <div class="value" id="overLoad">--</div>
+        </div>
+        <div class="reading" id="deviceBox">
+          <div class="label">Device</div>
+          <div class="value" id="deviceState">--</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="log" class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Data log</h2>
+          <span class="hint" id="logCount">No readings yet</span>
+        </div>
+        <div class="log-actions">
+          <button type="button" class="btn" onclick="downloadCsv()">Download CSV</button>        </div>
+      </div>
+      <div class="log-box">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Time</th>
+              <th>Weight (g)</th>
+              <th>Underload</th>
+              <th>Overload</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+        <div class="log-empty" id="logEmpty">Readings will appear here once the device sends data.</div>
+      </div>
+    </section>
+
+    <div class="two-col">
+      <section id="map" class="panel">
+        <div class="panel-head">
+          <h2>Container location</h2>
+          <a class="link" target="_blank" rel="noopener"
+            href="https://www.google.com/maps?q=10.591956047972563,78.76530872359565">Open in Maps</a>
+        </div>
+        <iframe class="map-frame" title="Container location"
+          src="https://www.google.com/maps?q=10.591956047972563,78.76530872359565&z=14&output=embed"
+          allowfullscreen></iframe>
+      </section>
+
+      <section id="about" class="panel">
+        <div class="panel-head">
+          <h2>About the project</h2>
+        </div>
+        <dl>
+          <div>
+            <dt>Title</dt>
+            <dd>Secure Public Distribution System (PDS) Supply Chain with Real Time Leakage Tracking Management using IoT</dd>
+          </div>
+          <div>
+            <dt>Team</dt>
+            <dd>Balasubramaniyan S, Boopathirajan A, Mohamed Nowsath M, Seenivasan B</dd>
+          </div>
+          <div>
+            <dt>Guide</dt>
+            <dd>Mrs. PL. Natchiammai, Assistant Professor, Dept. of ECE</dd>
+          </div>
+          <div>
+            <dt>College</dt>
+            <dd>Mookambigai College of Engineering, Pudukkottai (Anna University, Chennai)</dd>
+          </div>
+          <div>
+            <dt>Hardware</dt>
+            <dd class="chips">
+              <span class="chip">ESP32</span>
+              <span class="chip">Load cell</span>
+              <span class="chip">RFID</span>
+              <span class="chip">GPS</span>
+              <span class="chip">GSM</span>
+              <span class="chip">Vibration sensor</span>
+              <span class="chip">LCD</span>
+              <span class="chip">Buzzer</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Software</dt>
+            <dd class="chips">
+              <span class="chip">Arduino IDE</span>
+              <span class="chip">Cirkit Designer</span>
+              <span class="chip">Blynk IoT</span>
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
+  </main>
+
+  <footer>
+    <div class="wrap">Made by Balasubramaniyan S and team, ECE 2021-2025.</div>
+  </footer>
+
+  <script>
+    // Blynk device token
+    const token = "Ep4LSpsPSVyEwSwb6BxINanTs9dYtc_n";
+    const api = "https://blynk.cloud/external/api/get?token=" + token;
+
+    function getPin(pin) {
+      return fetch(api + "&" + pin).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.text();
+      });
+    }
+
+    function setBox(boxId, state) {
+      const box = document.getElementById(boxId);
+      box.classList.remove("ok", "bad");
+      if (state) box.classList.add(state);
+    }
+
+    function showFlag(valueId, boxId, value) {
+      const on = value.trim() === "1";
+      document.getElementById(valueId).textContent = on ? "YES" : "NO";
+      setBox(boxId, on ? "bad" : "ok");
+      return on;
+    }
+
+    function setBanner(state, text) {
+      document.getElementById("banner").className = "banner " + state;
+      document.getElementById("bannerText").textContent = text;
+    }
+
+    function loadReadings() {
+      Promise.all([getPin("V1"), getPin("V3"), getPin("V5")])
+        .then(function (v) {
+          document.getElementById("weightValue").innerHTML =
+            v[0].trim() + " <small>g</small>";
+          const under = showFlag("underLoad", "underBox", v[1]);
+          const over = showFlag("overLoad", "overBox", v[2]);
+
+          document.getElementById("deviceState").textContent = "Online";
+          setBox("deviceBox", "ok");
+
+          if (under) {
+            setBanner("bad", "Weight is below the limit. Possible leakage, check the container.");
+          } else if (over) {
+            setBanner("bad", "Weight is above the limit. Check the load.");
+          } else {
+            setBanner("ok", "Container is normal.");
+          }
+
+          document.getElementById("updated").textContent =
+            "Last updated " + new Date().toLocaleTimeString();
+
+          addLogRow(v[0].trim(), under, over);
+        })
+        .catch(function (err) {
+          console.error(err);
+          document.getElementById("deviceState").textContent = "Offline";
+          setBox("deviceBox", "bad");
+          setBanner("", "Could not reach the device. Check that the hardware is powered on and online.");
+        });
+    }
+
+    // ---- data log ----
+    // Every reading is saved in the browser (localStorage), so the log is
+    // still there after a page refresh. Only the latest MAX_ROWS are kept.
+    const LOG_KEY = "pdsLog";
+    const MAX_ROWS = 1000;
+    let log = [];
+
+    try {
+      log = JSON.parse(localStorage.getItem(LOG_KEY)) || [];
+    } catch (e) {
+      log = [];
+    }
+
+    function statusText(row) {
+      if (row.under) return "Possible leakage";
+      if (row.over) return "Overload";
+      return "Normal";
+    }
+
+    function makeRow(row) {
+      const d = new Date(row.time);
+      const tr = document.createElement("tr");
+      if (row.under || row.over) tr.className = "alert";
+
+      const cells = [
+        d.toLocaleDateString(),
+        d.toLocaleTimeString(),
+        row.weight,
+        row.under ? "YES" : "NO",
+        row.over ? "YES" : "NO",
+        statusText(row)
+      ];
+
+      cells.forEach(function (text, i) {
+        const td = document.createElement("td");
+        td.textContent = text;
+        if (i === 3) td.className = row.under ? "yes" : "no";
+        if (i === 4) td.className = row.over ? "yes" : "no";
+        tr.appendChild(td);
+      });
+      return tr;
+    }
+
+    function updateLogInfo() {
+      document.getElementById("logEmpty").style.display = log.length ? "none" : "block";
+      document.getElementById("logCount").textContent = log.length
+        ? log.length + " readings saved in this browser"
+        : "No readings yet";
+    }
+
+    function renderLog() {
+      const body = document.getElementById("logBody");
+      body.innerHTML = "";
+      // newest first
+      for (let i = log.length - 1; i >= 0; i--) {
+        body.appendChild(makeRow(log[i]));
+      }
+      updateLogInfo();
+    }
+
+    function saveLog() {
+      try {
+        localStorage.setItem(LOG_KEY, JSON.stringify(log));
+      } catch (e) {
+        console.error("Could not save log", e);
+      }
+    }
+
+    function addLogRow(weight, under, over) {
+      const row = { time: Date.now(), weight: weight, under: under, over: over };
+      log.push(row);
+
+      const body = document.getElementById("logBody");
+      body.insertBefore(makeRow(row), body.firstChild);
+
+      if (log.length > MAX_ROWS) {
+        log.shift();
+        body.removeChild(body.lastChild);
+      }
+      saveLog();
+      updateLogInfo();
+    }
+
+    function downloadCsv() {
+      if (!log.length) {
+        alert("There are no readings to download yet.");
+        return;
+      }
+      const lines = ["Date,Time,Weight (g),Underload,Overload,Status"];
+      log.forEach(function (row) {
+        const d = new Date(row.time);
+        lines.push([
+          d.toLocaleDateString(),
+          d.toLocaleTimeString(),
+          row.weight,
+          row.under ? "YES" : "NO",
+          row.over ? "YES" : "NO",
+          statusText(row)
+        ].map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","));
+      });
+
+      const blob = new Blob([lines.join("\r\n")], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "pds-data-log-" + new Date().toISOString().slice(0, 10) + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+    }
+
+    renderLog();
+    loadReadings();
+    setInterval(loadReadings, 5000);
+  </script>
+</body>
+</html>
